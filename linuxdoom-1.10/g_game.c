@@ -305,10 +305,10 @@ void G_BuildTiccmd (ticcmd_t* cmd)
 	    cmd->angleturn += angleturn[tspeed]; 
     } 
  
-    if (gamekeydown[key_up]) 
+    if (gamekeydown[key_up])
     {
 	// fprintf(stderr, "up\n");
-	forward += forwardmove[speed]; 
+	forward += forwardmove[speed];
     }
     if (gamekeydown[key_down]) 
     {
@@ -557,14 +557,14 @@ boolean G_Responder (event_t* ev)
 	 
     switch (ev->type) 
     { 
-      case ev_keydown: 
-	if (ev->data1 == KEY_PAUSE) 
-	{ 
-	    sendpause = true; 
-	    return true; 
-	} 
-	if (ev->data1 <NUMKEYS) 
-	    gamekeydown[ev->data1] = true; 
+      case ev_keydown:
+	if (ev->data1 == KEY_PAUSE)
+	{
+	    sendpause = true;
+	    return true;
+	}
+	if (ev->data1 <NUMKEYS)
+	    gamekeydown[ev->data1] = true;
 	return true;    // eat key down events 
  
       case ev_keyup: 
