@@ -57,7 +57,7 @@ doom_core_sources = files(
   doom_src / 'r_segs.c',
   doom_src / 'r_sky.c',
   doom_src / 'r_things.c',
-  doom_src / 'w_wad.c',
+  # w_wad.c replaced by baremetal/w_wad_embedded.c for embedded WAD support
   doom_src / 'wi_stuff.c',
   doom_src / 'v_video.c',
   doom_src / 'st_lib.c',
@@ -78,6 +78,8 @@ baremetal_c_sources = files(
   'baremetal/i_video_stub.c',
   'baremetal/i_sound_stub.c',
   'baremetal/i_net_stub.c',
+  'baremetal/w_wad_embedded.c',
+  'baremetal/ramfb.c',
 )
 
 # Compile startup assembly separately to avoid C header includes
@@ -91,6 +93,30 @@ crt0_obj = custom_target('crt0',
     '-mabi=ilp32',
     '-c', '@INPUT@',
     '-o', '@OUTPUT@']
+)
+
+# Embed WAD file as object file
+# WAD_PATH should be set by the build system (Nix)
+wad_path = get_option('wad_path')
+objcopy_prog = find_program('llvm-objcopy', 'objcopy')
+
+# First copy WAD to build dir with known name, then convert to object
+# This ensures consistent symbol names regardless of source path
+wad_copy = custom_target('doom_wad_copy',
+  input: wad_path,
+  output: 'doom.wad',
+  command: ['cp', '@INPUT@', '@OUTPUT@']
+)
+
+wad_obj = custom_target('doom_wad_obj',
+  input: wad_copy,
+  output: 'doom.wad.o',
+  command: [objcopy_prog,
+    '-I', 'binary',
+    '-O', 'elf32-littleriscv',
+    '-B', 'riscv',
+    '--rename-section', '.data=.rodata,alloc,load,readonly,data,contents',
+    '@INPUT@', '@OUTPUT@']
 )
 
 # Include directories
@@ -136,6 +162,7 @@ doom_elf = executable('doom',
   doom_core_sources,
   baremetal_c_sources,
   crt0_obj,
+  wad_obj,
   include_directories: doom_inc,
   link_args: link_libs,
   name_suffix: 'elf',
@@ -158,3 +185,8 @@ if objcopy.found()
     build_by_default: true,
   )
 endif
+
+# Screenshot test - run manually with:
+#   python3 test/screenshot.py result/bin/doom.elf
+# or:
+#   python3 test/screenshot.py build/doom.elf

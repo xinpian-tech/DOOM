@@ -84,11 +84,24 @@ static inline int fstat(int fd, struct stat *st) {
 #define O_BINARY 0  /* No-op on non-Windows systems */
 #endif
 
-/* Stub access() function - always return -1 (file not found) in baremetal */
+/* Stub access() function - returns 0 for doom.wad (embedded), -1 otherwise */
 static inline int access(const char *path, int mode)
 {
-    (void)path;
     (void)mode;
+    /* Check if it's doom.wad - look for the pattern in the path */
+    if (path) {
+        const char *p = path;
+        /* Find the end of the string */
+        while (*p) p++;
+        /* Check last 8 characters for "doom.wad" */
+        if (p - path >= 8) {
+            p -= 8;
+            if (p[0] == 'd' && p[1] == 'o' && p[2] == 'o' && p[3] == 'm' &&
+                p[4] == '.' && p[5] == 'w' && p[6] == 'a' && p[7] == 'd') {
+                return 0;  /* File exists (embedded WAD) */
+            }
+        }
+    }
     return -1;  /* File not accessible */
 }
 

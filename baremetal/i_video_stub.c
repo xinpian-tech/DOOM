@@ -17,14 +17,15 @@
 #include "i_video.h"
 
 /*
- * Framebuffer configuration
- * CUSTOMIZE FOR YOUR HARDWARE:
- * - Set FRAMEBUFFER_BASE to your display's memory-mapped address
- * - Set FRAMEBUFFER_FORMAT to match your display (RGB565, RGB888, etc.)
+ * Framebuffer configuration - using QEMU ramfb device
  */
-#ifndef FRAMEBUFFER_BASE
-#define FRAMEBUFFER_BASE    ((volatile unsigned short *)0x50000000)
-#endif
+#define FRAMEBUFFER_32BIT   1  /* Use 32-bit XRGB format */
+
+/* ramfb driver functions */
+extern int ramfb_init(void);
+extern volatile unsigned int *ramfb_get_base(void);
+
+static volatile unsigned int *framebuffer_base = 0;
 
 /* Display is 320x200, DOOM's native resolution */
 #define FB_WIDTH    SCREENWIDTH
@@ -38,12 +39,32 @@ static byte palette_b[256];
 /* Screen buffer pointer */
 static byte *screen_buffer = NULL;
 
+/* UART for debug output */
+static void video_uart_puts(const char *s)
+{
+    volatile unsigned char *uart = (volatile unsigned char *)0x10000000;
+    while (*s) {
+        *uart = *s++;
+    }
+}
+
 void I_InitGraphics(void)
 {
+    video_uart_puts("I_InitGraphics: Initializing...\r\n");
+
+    /* Initialize ramfb */
+    if (ramfb_init() == 0) {
+        framebuffer_base = ramfb_get_base();
+        video_uart_puts("I_InitGraphics: ramfb initialized.\r\n");
+    } else {
+        video_uart_puts("I_InitGraphics: ramfb not available.\r\n");
+    }
+
     /* Allocate screen buffer (320x200 indexed color) */
     screen_buffer = (byte *)I_AllocLow(SCREENWIDTH * SCREENHEIGHT);
     if (screen_buffer) {
         screens[0] = screen_buffer;
+        video_uart_puts("I_InitGraphics: Screen buffer allocated.\r\n");
     }
 }
 
@@ -71,27 +92,25 @@ void I_UpdateNoBlit(void)
 
 void I_FinishUpdate(void)
 {
-#ifdef FRAMEBUFFER_BASE
+    if (!framebuffer_base || !screens[0]) {
+        return;
+    }
+
     /*
      * Copy indexed color buffer to RGB framebuffer
-     *
-     * This assumes RGB565 format. Adjust for your display:
-     * - RGB565: 5 bits red, 6 bits green, 5 bits blue (16-bit)
-     * - RGB888: 8 bits each (24-bit)
-     * - RGBA8888: 8 bits each with alpha (32-bit)
      */
     byte *src = screens[0];
-    volatile unsigned short *dst = FRAMEBUFFER_BASE;
+    volatile unsigned int *dst = framebuffer_base;
     int i;
 
+    /* 32-bit XRGB8888 format */
     for (i = 0; i < SCREENWIDTH * SCREENHEIGHT; i++) {
         byte idx = *src++;
-        /* Convert to RGB565 */
-        *dst++ = ((palette_r[idx] >> 3) << 11) |
-                 ((palette_g[idx] >> 2) << 5)  |
-                 (palette_b[idx] >> 3);
+        /* Convert to XRGB8888: 0x00RRGGBB */
+        *dst++ = (palette_r[idx] << 16) |
+                 (palette_g[idx] << 8)  |
+                 palette_b[idx];
     }
-#endif
 }
 
 void I_ReadScreen(byte *scr)

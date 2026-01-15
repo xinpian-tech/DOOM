@@ -10,11 +10,14 @@ OUTPUT_ARCH(riscv)
 ENTRY(_start)
 
 /* Memory layout - CUSTOMIZE FOR YOUR HARDWARE */
-/* Note: QEMU virt machine places fdt at 0x80e00000, so RAM must end before that */
+/* With -m 32M, QEMU virt has RAM from 0x80000000 to 0x82000000 */
+/* FDT is at 0x81e00000, ramfb at 0x81c00000 (~250KB) */
+/* Full doom.wad is ~12MB, code/rodata needs ~14MB total */
+/* RAM ends at 0x81C00000 to leave room for ramfb */
 MEMORY
 {
-    ROM (rx)  : ORIGIN = 0x80000000, LENGTH = 4M
-    RAM (rwx) : ORIGIN = 0x80400000, LENGTH = 9M
+    ROM (rx)  : ORIGIN = 0x80000000, LENGTH = 14M
+    RAM (rwx) : ORIGIN = 0x80E00000, LENGTH = 14M
 }
 
 /* Stack size */

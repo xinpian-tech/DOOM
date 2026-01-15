@@ -34,7 +34,8 @@ stdenv.mkDerivation rec {
   ];
 
   preConfigure = ''
-    export CC_FOR_TARGET="${toolchain.clang}/bin/clang --target=${crossTarget.triple} -march=${crossTarget.arch} -mabi=${crossTarget.abi} -ffreestanding"
+    # Disable auto-vectorization since QEMU rv32 doesn't fully support vector extension
+    export CC_FOR_TARGET="${toolchain.clang}/bin/clang --target=${crossTarget.triple} -march=${crossTarget.arch} -mabi=${crossTarget.abi} -ffreestanding -fno-tree-vectorize -fno-vectorize -fno-slp-vectorize"
     export AS_FOR_TARGET="${toolchain.llvm}/bin/llvm-as"
     export AR_FOR_TARGET="${toolchain.llvm}/bin/llvm-ar"
     export RANLIB_FOR_TARGET="${toolchain.llvm}/bin/llvm-ranlib"

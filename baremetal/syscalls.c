@@ -12,16 +12,29 @@
 extern char _heap_start[];
 extern char _heap_end[];
 
-/* Current break position for sbrk */
+/*
+ * DOOM Zone Allocator Memory Layout:
+ * DOOM's zone allocator (Z_Malloc) takes the first ZONE_SIZE bytes of the heap.
+ * Regular malloc (via _sbrk) must start AFTER the zone region to avoid overlap.
+ *
+ * _heap_start                    _heap_start + ZONE_SIZE              _heap_end
+ * |                              |                                    |
+ * v                              v                                    v
+ * [====== DOOM Zone (6MB) ======][======= malloc heap (rest) ========]
+ */
+#define DOOM_ZONE_SIZE (6 * 1024 * 1024)  /* Must match mb_used in i_system_baremetal.c */
+
+/* Current break position for sbrk - starts AFTER zone region */
 static char *heap_ptr = 0;
 
 /* Increase program data space (heap) */
 void *_sbrk(ptrdiff_t incr)
 {
     char *prev_heap_ptr;
+    char *malloc_heap_start = _heap_start + DOOM_ZONE_SIZE;
 
     if (heap_ptr == 0) {
-        heap_ptr = _heap_start;
+        heap_ptr = malloc_heap_start;
     }
 
     prev_heap_ptr = heap_ptr;
@@ -136,6 +149,18 @@ int mkdir(const char *path, int mode)
     return -1;
 }
 
+/* getenv stub - return sensible defaults for DOOM */
+char *getenv(const char *name)
+{
+    if (name[0] == 'H' && name[1] == 'O' && name[2] == 'M' && name[3] == 'E' && name[4] == '\0') {
+        return "/";  /* HOME */
+    }
+    if (name[0] == 'D' && name[1] == 'O' && name[2] == 'O' && name[3] == 'M') {
+        return "/";  /* DOOMWADDIR */
+    }
+    return (char *)0;
+}
+
 /*
  * Compiler runtime stubs for soft-float and 64-bit operations
  * These are normally provided by compiler-rt/libgcc but we stub them
@@ -205,4 +230,20 @@ long double __extenddftf2(double a)
 {
     (void)a;
     return 0.0L;
+}
+
+/*
+ * Simple memcpy implementation.
+ * Overrides newlib's vectorized version which can have alignment issues.
+ */
+void *memcpy(void *dest, const void *src, size_t n)
+{
+    unsigned char *d = (unsigned char *)dest;
+    const unsigned char *s = (const unsigned char *)src;
+
+    while (n--) {
+        *d++ = *s++;
+    }
+
+    return dest;
 }

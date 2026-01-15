@@ -22,23 +22,19 @@ extern char _heap_start[];
 extern char _heap_end[];
 
 /*
- * Hardware timer configuration
- * CUSTOMIZE FOR YOUR HARDWARE:
- * - Set TIMER_BASE to your timer's memory-mapped address
- * - Adjust TIMER_FREQ to match your timer's frequency
+ * UART for debug output
  */
-#ifndef TIMER_BASE
-#define TIMER_BASE      ((volatile unsigned int *)0x10000000)
-#endif
-#ifndef TIMER_FREQ
-#define TIMER_FREQ      1000000  /* 1 MHz default */
-#endif
+#define UART_BASE ((volatile unsigned char *)0x10000000)
+
+static void sys_uart_puts(const char *s)
+{
+    while (*s) {
+        *UART_BASE = *s++;
+    }
+}
 
 /* Memory used by DOOM zone allocator (MB) */
 int mb_used = 6;
-
-/* Timing state */
-static unsigned int timer_start = 0;
 
 void I_Tactile(int on, int off, int total)
 {
@@ -74,33 +70,31 @@ byte *I_ZoneBase(int *size)
  * I_GetTime
  * Returns time in 1/TICRATE second tics (TICRATE = 35)
  *
- * CUSTOMIZE: Replace *TIMER_BASE with your timer read
+ * Using cycle counter (mcycle CSR) which is accessible in M-mode
  */
 int I_GetTime(void)
 {
-#ifdef TIMER_BASE
-    unsigned int current = *TIMER_BASE;
-    if (timer_start == 0) {
-        timer_start = current;
+    static unsigned int start_cycles = 0;
+    unsigned int cycles;
+
+    /* Read mcycle CSR - low 32 bits */
+    __asm__ volatile("csrr %0, mcycle" : "=r"(cycles));
+
+    if (start_cycles == 0) {
+        start_cycles = cycles;
     }
-    unsigned int elapsed = current - timer_start;
-    /* Convert to tics: elapsed * TICRATE / TIMER_FREQ */
-    return (int)((elapsed * TICRATE) / TIMER_FREQ);
-#else
-    /* Fallback: simple counter (not accurate) */
-    static int fake_time = 0;
-    return fake_time++;
-#endif
+
+    unsigned int elapsed = cycles - start_cycles;
+    /* Assuming ~10MHz CPU clock, convert to tics */
+    /* tics = elapsed / (10000000 / 35) = elapsed / 285714 */
+    return (int)(elapsed / 285714);
 }
 
 void I_Init(void)
 {
-    /* Initialize timer */
-#ifdef TIMER_BASE
-    timer_start = *TIMER_BASE;
-#endif
-
+    sys_uart_puts("I_Init: Initializing system...\r\n");
     I_InitSound();
+    sys_uart_puts("I_Init: System initialized.\r\n");
 }
 
 extern void _halt(void);
@@ -148,19 +142,14 @@ byte *I_AllocLow(int length)
 /*
  * I_Error
  * Prints error message and halts
- *
- * CUSTOMIZE: Add UART output for debugging if available
  */
 extern boolean demorecording;
 
 void I_Error(char *error, ...)
 {
-    va_list argptr;
-
-    /* In baremetal, we can't print to stderr easily */
-    /* If you have UART, output the error here */
-    (void)error;
-    (void)argptr;
+    sys_uart_puts("\r\n*** I_Error: ");
+    sys_uart_puts(error);
+    sys_uart_puts(" ***\r\n");
 
     /* Shutdown gracefully */
     if (demorecording) {

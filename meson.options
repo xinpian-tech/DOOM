@@ -3,3 +3,9 @@ option('newlib_path',
   value: '',
   description: 'Path to newlib installation for riscv32-none-elf'
 )
+
+option('wad_path',
+  type: 'string',
+  value: '',
+  description: 'Path to DOOM WAD file to embed in binary'
+)

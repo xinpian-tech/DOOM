@@ -40,6 +40,18 @@ static const char rcsid[] = "$Id: d_main.c,v 1.8 1997/02/03 22:45:09 b1 Exp $";
 #include <fcntl.h>
 #endif
 
+#ifdef BAREMETAL
+/* Direct UART trace for baremetal debugging */
+static void D_Trace(const char *msg)
+{
+    volatile unsigned char *uart = (volatile unsigned char *)0x10000000;
+    while (*msg) {
+        *uart = *msg++;
+    }
+}
+#else
+#define D_Trace(msg) ((void)0)
+#endif
 
 #include "doomdef.h"
 #include "doomstat.h"
@@ -562,6 +574,13 @@ void D_AddFile (char *file)
 //
 void IdentifyVersion (void)
 {
+#ifdef BAREMETAL
+    /* Baremetal: Skip file detection, use embedded doom.wad directly */
+    D_Trace("IdentifyVersion: Using embedded doom.wad (registered)\r\n");
+    gamemode = registered;
+    D_AddFile("doom.wad");  /* Path ignored by w_wad_embedded.c */
+    return;
+#endif
 
     char*	doom1wad;
     char*	doomwad;
@@ -798,11 +817,16 @@ void D_DoomMain (void)
     int             p;
     char                    file[256];
 
+    D_Trace("D_DoomMain: entered\r\n");
+
     FindResponseFile ();
-	
+    D_Trace("D_DoomMain: FindResponseFile done\r\n");
+
     IdentifyVersion ();
-	
+    D_Trace("D_DoomMain: IdentifyVersion done\r\n");
+
     setbuf (stdout, NULL);
+    D_Trace("D_DoomMain: setbuf done\r\n");
     modifiedgame = false;
 	
     nomonsters = M_CheckParm ("-nomonsters");
@@ -1008,17 +1032,22 @@ void D_DoomMain (void)
     }
     
     // init subsystems
+    D_Trace("D_DoomMain: about to call V_Init\r\n");
     printf ("V_Init: allocate screens.\n");
     V_Init ();
 
+    D_Trace("D_DoomMain: about to call M_LoadDefaults\r\n");
     printf ("M_LoadDefaults: Load system defaults.\n");
     M_LoadDefaults ();              // load before initing other systems
 
+    D_Trace("D_DoomMain: about to call Z_Init\r\n");
     printf ("Z_Init: Init zone memory allocation daemon. \n");
     Z_Init ();
 
+    D_Trace("D_DoomMain: about to call W_InitMultipleFiles\r\n");
     printf ("W_Init: Init WADfiles.\n");
     W_InitMultipleFiles (wadfiles);
+    D_Trace("D_DoomMain: W_InitMultipleFiles done\r\n");
     
 
     // Check for -file in shareware

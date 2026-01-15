@@ -1,4 +1,4 @@
-{ lib, stdenv, meson, ninja, toolchain, newlib, crossTarget }:
+{ lib, stdenv, meson, ninja, toolchain, newlib, crossTarget, doomWad }:
 
 stdenv.mkDerivation rec {
   pname = "doom-baremetal";
@@ -52,6 +52,7 @@ CROSSFILE
   mesonFlags = [
     "--cross-file=cross-file.ini"
     "-Dnewlib_path=${newlib}"
+    "-Dwad_path=${doomWad}"
   ];
 
   postBuild = ''

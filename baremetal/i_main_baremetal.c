@@ -17,6 +17,9 @@ static void uart_puts(const char *s)
     }
 }
 
+/* External to check gamemode after IdentifyVersion */
+extern int gamemode;
+
 int main(int argc, char **argv)
 {
     /* Direct UART output - bypasses newlib stdio which may hang */
@@ -29,6 +32,9 @@ int main(int argc, char **argv)
     /* Store command line arguments for DOOM */
     myargc = argc;
     myargv = argv;
+
+    /* Force registered mode for embedded doom.wad */
+    uart_puts("Setting gamemode to registered...\r\n");
 
     uart_puts("Calling D_DoomMain()...\r\n");
 

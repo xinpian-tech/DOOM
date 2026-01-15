@@ -11,7 +11,29 @@
 _start:
     /* Disable interrupts */
     csrw    mie, zero
-    csrw    mstatus, zero
+
+    /*
+     * Configure PMP to allow access to entire address space.
+     * This is needed for I/O access (UART at 0x10000000, fw_cfg at 0x10100000).
+     * Without this, some QEMU configurations may block I/O access.
+     *
+     * PMP entry 0: TOR mode covering 0x00000000 - 0xFFFFFFFF
+     * pmpaddr0 = 0x3FFFFFFF (address >> 2, covers up to 0xFFFFFFFF)
+     * pmpcfg0 = 0x0F (A=TOR, R=1, W=1, X=1)
+     */
+    li      t0, 0x3FFFFFFF      /* Cover entire 32-bit address space */
+    csrw    pmpaddr0, t0
+    li      t0, 0x0F            /* TOR mode, allow read/write/execute */
+    csrw    pmpcfg0, t0
+
+    /*
+     * Enable Vector and Floating-Point extensions in mstatus:
+     * - VS (Vector Status) bits [10:9]: 01 = Initial (0x200)
+     * - FS (FP Status) bits [14:13]: 01 = Initial (0x2000)
+     * Without this, vector instructions cause illegal instruction exception
+     */
+    li      t0, 0x2200          /* VS=Initial, FS=Initial */
+    csrw    mstatus, t0
 
     /* Set up stack pointer */
     la      sp, _stack_top
