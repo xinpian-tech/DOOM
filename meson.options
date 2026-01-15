@@ -1,0 +1,5 @@
+option('newlib_path',
+  type: 'string',
+  value: '',
+  description: 'Path to newlib installation for riscv32-none-elf'
+)
